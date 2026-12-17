@@ -1,0 +1,12 @@
+# Dependències de la unitat 1 (Python 3.12)
+#
+# Instal·la PyTorch ABANS d'aquest fitxer, segons el teu equip:
+#   Només CPU:  pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   GPU NVIDIA: pip install torch
+# Després:      pip install -r requirements.txt
+#
+# Versions comprovades: torch 2.16.0, matplotlib 3.11.2, pytest 9.2.0, ipykernel 7.4.0
+torch>=2.4
+matplotlib>=3.8
+pytest>=8.0
+ipykernel>=6.29

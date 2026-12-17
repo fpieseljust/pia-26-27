@@ -1,0 +1,81 @@
+# Configuració de la web (Zensical). Previsualització local, des d'aquesta carpeta:
+#   ../venv-pia/bin/zensical serve
+#
+# IMPORTANT: no crees l'entorn virtual dins del repositori. Zensical recorreria
+# tots els fitxers de PyTorch i la construcció no acabaria.
+[project]
+site_name = "Programació d'Intel·ligència Artificial"
+site_description = "Apunts i pràctiques de l'assignatura"
+site_url = "https://ferrancunyateljust.github.io/pia-26-27/"
+
+# La carpeta de documents és l'arrel del repositori: README.md és la portada
+# i AGENTS.md i PLA.md també es publiquen. Els fitxers .py, .txt, .ipynb i .zip
+# es copien tal qual i es poden baixar.
+docs_dir = "."
+site_dir = "site"
+
+# Fórmules amb MathJax
+extra_javascript = [
+  "javascripts/mathjax.js",
+  "https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js",
+]
+
+[project.theme]
+language = "ca"
+features = [
+  "content.code.annotate",
+  "content.code.copy",       # botó de copiar en cada bloc de codi
+  "content.code.select",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Mode clar"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Mode fosc"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Preferència del sistema"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.arithmatex.generic = true
+pymdownx.betterem = {}
+pymdownx.details = {}
+pymdownx.highlight.linenums = true          # números de línia en el codi
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}

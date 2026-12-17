@@ -1,0 +1,19 @@
+# Entorns virtuals i memòria cau de Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Pesos dels models, punts de control i registres d'entrenament
+*.pt
+*.pth
+unitat-*/codi/losses-*.csv
+
+# Còpies originals descarregades (es regeneren amb download_corpus.py)
+unitat-*/dades/gutenberg/
+
+# Web generada, memòria cau de Zensical i paquets de descàrrega (els crea GitHub Actions)
+site/
+.cache/
+unitat-*/*-codi.zip
