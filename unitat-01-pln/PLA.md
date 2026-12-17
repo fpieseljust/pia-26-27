@@ -26,16 +26,17 @@ Què **no** serà: un assistent com ChatGPT. Imitarà l'estil del corpus, però 
 
 | # | Apunts | Pràctica (amb *notebook*) | Estat |
 |---|---|---|---|
+| 0 | [Les peces d'un model Transformer](apunts/00-peces-d-un-transformer.md): mapa conceptual sense codi (tokenitzador, *embeddings*, atenció, bloc, capçal de sortida, codificador i descodificador, preentrenament i ajust fi) i comparació amb GPT-2 | Lectura a casa abans de la sessió 1 | Fet |
 | 1 | [Del text als números](apunts/01-del-text-als-numeros.md): què és un model de llenguatge, de Keras a PyTorch (tensors), corpus, vocabulari, tokens i lots | [p1. Entorn, corpus i tokens](practiques/p1-entorn-i-tokens.md): instal·lar, explorar el corpus, codificar i descodificar, veure un lot, passar els tests en VS Code | Fet |
 | 2 | [Predir el token següent](apunts/02-predir-el-token-seguent.md): *embeddings*, *logits*, *softmax*, entropia creuada, bucle d'entrenament (de `fit()` al bucle manual) i model de bigrames | [p2. El model de bigrames](practiques/p2-bigrames.md): pèrdua inicial, sobreajust d'un lot, entrenament i primer text generat | Fet |
 | 3 | [Atenció i bloc Transformer](apunts/03-atencio-i-transformer.md): consultes, claus i valors, màscara causal, multicap, MLP, residuals, normalització i GPT complet | [p3. Entrenar el GPT](practiques/p3-gpt.md): llançar l'entrenament al principi i, mentrestant, explorar un cap d'atenció i la màscara en el *notebook* | Fet |
 | 4 | [Entrenar bé i generar](apunts/04-entrenar-i-generar.md): validació, sobreajust, punts de control, temperatura, *top-k*; límits, biaixos, llicències i consum | [p4. Corbes i generació](practiques/p4-generar-text.md): dibuixar les corbes, generar mostres i comparar-les amb el bigrama; ampliació amb corpus propi | Fet |
 
-Fitxers previstos: `apunts/01-del-text-als-numeros.md`, `02-predir-el-token-seguent.md`, `03-atencio-i-transformer.md`, `04-entrenar-i-generar.md` i `practiques/p1-entorn-i-tokens.md`, `p2-bigrames.md`, `p3-gpt.md`, `p4-generar-text.md`.
+Fitxers previstos: `apunts/00-peces-d-un-transformer.md`, `01-del-text-als-numeros.md`, `02-predir-el-token-seguent.md`, `03-atencio-i-transformer.md`, `04-entrenar-i-generar.md` i `practiques/p1-entorn-i-tokens.md`, `p2-bigrames.md`, `p3-gpt.md`, `p4-generar-text.md`.
 
-**Fet fins ara:** entorn del professor, corpus i script de descàrrega, configuració de la web, tot el codi `.py` amb els tests (16 en verd), els apunts 1–4 i les pràctiques 1–4 amb els seus *notebooks*. Revisió de claredat (17/12/2026): cada concepte matemàtic (logaritme, exponencial, *softmax*, gradient, producte escalar, mitjana, variància…), cada sigla i cada lletra de forma s'explica la primera vegada, amb exemples numèrics calculats.
+**Fet fins ara:** entorn del professor, corpus i script de descàrrega, configuració de la web, tot el codi `.py` amb els tests (16 en verd), els apunts 0–4 i les pràctiques 1–4 amb els seus *notebooks*. Revisió de claredat (17/12/2026): cada concepte matemàtic (logaritme, exponencial, *softmax*, gradient, producte escalar, mitjana, variància…), cada sigla i cada lletra de forma s'explica la primera vegada, amb exemples numèrics calculats.
 
-**Organització de cada sessió:** uns 25 minuts d'explicació i uns 35 de pràctica (nivell bàsic). Els nivells mitjà i ampliació es fan fora de classe.
+**Organització de cada sessió:** uns 25 minuts d'explicació i uns 35 de pràctica (nivell bàsic). Els nivells mitjà i ampliació es fan fora de classe. L'apunt 0 es llig a casa abans de la sessió 1, i en els primers minuts de la sessió 1 es comenta el mapa de la secció 0.2.
 
 ## Entorn
 

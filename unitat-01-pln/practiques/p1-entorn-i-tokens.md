@@ -7,7 +7,7 @@
 - Explorar el corpus i comprovar com el tokenitzador converteix text en números.
 - Generar un lot d'entrenament i entendre la relació entre `x` i `y`.
 
-Abans de començar, llig l'[apunt 1](../apunts/01-del-text-als-numeros.md).
+Abans de començar, llig l'[apunt 0](../apunts/00-peces-d-un-transformer.md) (el mapa de les peces d'un Transformer) i l'[apunt 1](../apunts/01-del-text-als-numeros.md).
 
 ## Requisits
 

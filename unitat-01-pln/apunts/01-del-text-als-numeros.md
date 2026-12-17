@@ -36,7 +36,7 @@ En aquesta unitat construirem un model de tipus GPT (*Generative Pre-trained Tra
 
 ### 1.2 El camí complet
 
-Aquesta és la cadena que construirem al llarg de la unitat:
+Aquesta és la cadena que construirem al llarg de la unitat. Si encara no l'has llegit, comença per l'[apunt 0](00-peces-d-un-transformer.md), que presenta totes les peces d'un Transformer:
 
 ```mermaid
 flowchart LR
