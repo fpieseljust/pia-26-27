@@ -51,7 +51,7 @@ Las ropas, a cerra estaba en éxpanto, la ademasia inquierte; y bajudaba impulso
 «Se que la crea a compañero, comendo el de la plazul, extroso sonriban de algo, cerr
 ```
 
-Aquesta eixida és d'un portàtil amb un Ryzen 5 5625U, sense GPU. En el teu equip el temps pot ser diferent. Mentre entrena, pots continuar treballant en el *notebook*.
+Aquesta eixida és d'un portàtil amb un processador AMD Ryzen 5 5625U, sense GPU (targeta gràfica). En el teu equip el temps pot ser diferent. Mentre entrena, pots continuar treballant en el *notebook*.
 
 Com s'interpreta:
 
@@ -61,7 +61,7 @@ Com s'interpreta:
 
 ### 4.2 Corbes de pèrdua
 
-El fitxer `losses-gpt.csv` guarda les pèrdues. Les podem dibuixar amb matplotlib:
+El fitxer `losses-gpt.csv` guarda les pèrdues. Un fitxer CSV (*comma-separated values*, valors separats per comes) és una taula de text: una línia per fila i les columnes separades per comes. Ací les columnes són `step` (pas), `train` (entrenament), `val` (validació) i `seconds` (segons). Les podem dibuixar amb matplotlib; `csv.DictReader` llig cada fila com un diccionari amb el nom de la columna com a clau:
 
 ```python
 import csv
@@ -151,7 +151,7 @@ A partir del pas 250, la pèrdua d'entrenament continua baixant fins a 0,21: el 
 Què es pot fer contra el sobreajust:
 
 - **Més dades.** És la solució més efectiva. Amb el corpus sencer (2,3 milions de caràcters) no hem tingut sobreajust.
-- ***Dropout*.** Desconnecta, a l'atzar, una part de les neurones durant l'entrenament (`DROPOUT`).
+- ***Dropout*.** Desconnecta, a l'atzar, una part de les neurones durant l'entrenament (`DROPOUT`; apunt 3, secció 3.4).
 - **Un model més xicotet.** Amb menys capacitat, el model no pot memoritzar.
 - **Quedar-se amb el millor punt de control** segons la validació. És el que fa `train.py`, que es veu en el missatge `(guardat)`.
 
@@ -175,7 +175,13 @@ def save_checkpoint(path, kind, model_args, model, tokenizer, step, val_loss) ->
     )
 ```
 
+`model.state_dict()` és un diccionari amb tots els pesos del model: el nom de cada capa i el seu tensor. L'extensió `.pt` ve de PyTorch.
+
 Per a carregar-lo, [generate.py](../codi/generate.py) reconstrueix el model amb les mateixes mides i hi posa els pesos:
+
+- `map_location=device` carrega els tensors directament en el dispositiu indicat. Així un model entrenat en GPU es pot obrir en un portàtil sense GPU.
+- `MODEL_CLASSES[checkpoint["kind"]]` tria la classe (`GPTLanguageModel` o `BigramLanguageModel`) a partir del text `"gpt"` o `"bigram"`.
+- `**checkpoint["model_args"]` desempaqueta el diccionari de mides: `f(**{"n_embd": 128})` és el mateix que `f(n_embd=128)`.
 
 ```python
 def load_model(path, device: str):
@@ -197,7 +203,7 @@ def load_model(path, device: str):
 
 ### 4.5 Hiperparàmetres: ràpid o millor
 
-Els **hiperparàmetres** (*hyperparameters*) són els valors que decidim nosaltres abans d'entrenar; el model no els aprén. La configuració de classe està pensada perquè l'entrenament càpia en una sessió. Si tens temps (o GPU), pots canviar-los en [config.py](../codi/config.py):
+Els **hiperparàmetres** (*hyperparameters*) són els valors que decidim nosaltres abans d'entrenar; el model no els aprén. La configuració de classe està pensada perquè l'entrenament càpia en una sessió. Notació: `1e-3` vol dir $1 \cdot 10^{-3} = 0{,}001$ i `3e-4` vol dir $0{,}0003$; «0,83 M» vol dir 0,83 milions. Si tens temps (o GPU), pots canviar-los en [config.py](../codi/config.py):
 
 | Hiperparàmetre | Classe | Per a millorar | Què canvia |
 |---|---|---|---|
@@ -211,13 +217,15 @@ Els **hiperparàmetres** (*hyperparameters*) són els valors que decidim nosaltr
 
 Mesures reals en el mateix portàtil (CPU), amb el mateix model de 0,83 M de paràmetres:
 
-| Context | Lot | Temps per pas | 3000 passos |
-|---|---|---|---|
-| 64 | 32 | 147–154 ms | ≈ 7,7 min |
-| 128 | 32 | 328 ms | ≈ 16 min |
-| 128 | 64 | 706 ms | ≈ 35 min |
+| Context | Lot | Temps per pas | 3000 passos | Validació final |
+|---|---|---|---|---|
+| 64 | 32 | 154 ms | 7,7 min | 1,510 |
+| 128 | 32 | 351 ms | 17,6 min | 1,417 |
+| 128 | 64 | 706 ms (estimació*) | ≈ 35 min | — |
 
-Doblar el context i el lot fa cada pas quasi **5 vegades** més lent. Fes els canvis d'un en un i compara la pèrdua de validació final. Amb GPU, els temps baixen molt.
+\* Mesurat amb un script de prova durant 2 minuts, no amb un entrenament complet.
+
+Doblar el context fa cada pas més del doble de lent, i millora la validació d'1,51 a 1,42. Si dobles també el lot, cada pas és quasi **5 vegades** més lent. Fes els canvis d'un en un i compara la pèrdua de validació final. Amb GPU, els temps baixen molt.
 
 ### 4.6 Temperatura
 
@@ -226,7 +234,14 @@ Doblar el context i el lot fa cada pas quasi **5 vegades** més lent. Fes els ca
 - **Temperatura baixa (< 1):** el model tria quasi sempre els caràcters més probables. El text és més correcte, però repetitiu.
 - **Temperatura alta (> 1):** les opcions improbables guanyen pes. El text és més variat, però amb més errors.
 
-**Exemple numèric.** Amb els *logits* `[2,0; 1,0; 0,1]`:
+**Exemple numèric.** Amb els *logits* `[2,0; 1,0; 0,1]` i temperatura 0,5, pas a pas:
+
+1. Dividim per la temperatura: $[2{,}0;\ 1{,}0;\ 0{,}1] / 0{,}5 = [4;\ 2;\ 0{,}2]$. Les diferències entre els números es fan **el doble** de grans.
+2. Calculem l'exponencial ($e \approx 2{,}718$ elevat a cada número): $e^4 = 54{,}598$, $e^2 = 7{,}389$, $e^{0{,}2} = 1{,}221$.
+3. Sumem: $54{,}598 + 7{,}389 + 1{,}221 = 63{,}209$.
+4. Dividim cada un per la suma: $[0{,}8638;\ 0{,}1169;\ 0{,}0193]$.
+
+Amb temperatura 1 (la *softmax* normal) eren $[0{,}66;\ 0{,}24;\ 0{,}10]$: ara el primer s'emporta molt més pes. Ho comprovem amb el codi per a tres temperatures:
 
 ```python
 torch.set_printoptions(precision=2)
@@ -241,15 +256,15 @@ for temperature in [0.5, 1.0, 2.0]:
 2.0 tensor([0.50, 0.30, 0.19])
 ```
 
-**Fórmula.** Dividim els *logits* per la temperatura $\tau$ abans de la *softmax*:
+**Fórmula.** Dividim els *logits* per la temperatura $\tau$ (lletra grega *tau*) abans de la *softmax*. $z_i$ és el *logit* de l'opció $i$, i $\sum_j$ vol dir «suma per a totes les opcions $j$»:
 
 $$
 p_i = \frac{e^{z_i / \tau}}{\sum_j e^{z_j / \tau}}
 $$
 
-Amb $\tau = 1$ no canvia res. Amb $\tau \to 0$, tota la probabilitat va al més probable. Amb $\tau$ molt gran, totes les opcions s'igualen.
+Amb $\tau = 1$ no canvia res. Amb $\tau \to 0$ (la temperatura s'acosta a 0), tota la probabilitat va al més probable. Amb $\tau$ molt gran, totes les opcions s'igualen.
 
-**Mostres reals** (amb la llavor per defecte, 1337):
+**Mostres reals** (amb la llavor per defecte, 1337). La **llavor** (*seed*) és el número que fixa els números aleatoris: amb la mateixa llavor, el mateix model dona el mateix text. El *prompt* és el text inicial que li donem perquè el continue:
 
 ```bash
 python generate.py --prompt "La barraca" --tokens 200 --temperature 0.5
@@ -297,9 +312,9 @@ print(logits, torch.softmax(logits, dim=0))
 tensor([2., 1., -inf, -inf]) tensor([0.73, 0.27, 0.00, 0.00])
 ```
 
-Els dos descartats tenen ara probabilitat 0, i la resta es reparteix entre els dos que queden.
+Els dos descartats tenen ara probabilitat 0, perquè $e^{-\infty} = 0$. La probabilitat es reparteix entre els dos que queden: $e^2 = 7{,}389$ i $e^1 = 2{,}718$ sumen $10{,}107$, i $7{,}389 / 10{,}107 = 0{,}73$ i $2{,}718 / 10{,}107 = 0{,}27$.
 
-**Fórmula.** Si $S_k$ és el conjunt dels $k$ *logits* més grans:
+**Fórmula.** Si $S_k$ és el conjunt (la col·lecció) de les $k$ opcions amb *logits* més grans, i $i \in S_k$ vol dir «l'opció $i$ és dins de $S_k$»:
 
 $$
 p_i = \begin{cases} \dfrac{e^{z_i}}{\sum_{j \in S_k} e^{z_j}} & \text{si } i \in S_k \\[2mm] 0 & \text{altrament} \end{cases}
@@ -316,7 +331,7 @@ Lo menor los hermos dos, seguían al a
 
 La temperatura i el *top-k* es poden combinar. Prova, per exemple, `--temperature 0.8 --top-k 20`.
 
-Així queda la funció `generate` completa de [model.py](../codi/model.py):
+Així queda la funció `generate` completa de [model.py](../codi/model.py). Les lletres de forma són les de sempre: B = fragments del lot, T = posicions, V = mida del vocabulari i k = quantes opcions deixa el *top-k*. `top_values[:, [-1]]` és el $k$-èsim valor més gran de cada fila (el més xicotet dels que es queden): tot el que està per davall passa a $-\infty$:
 
 ```python
 @torch.no_grad()
@@ -343,7 +358,7 @@ def generate(model, idx, max_new_tokens, temperature=1.0, top_k=None):
 - **No entén el que escriu.** Només ha après quins caràcters solen anar darrere d'altres. Per això inventa paraules i les frases no tenen sentit.
 - **Memòria curta.** Només veu els últims 64 caràcters, menys d'una línia. No pot mantindre un personatge ni un tema.
 - **No sap fets.** No pot contestar preguntes, ni sobre les novel·les ni sobre res: no ha estat entrenat per a això.
-- **Mateixa idea, escala molt diferent.** Els models com ChatGPT fan servir la mateixa arquitectura, però amb milers de vegades més paràmetres i text, tokens de trossos de paraula i un entrenament addicional per a seguir instruccions.
+- **Mateixa idea, escala molt diferent.** Els models com ChatGPT (GPT: *Generative Pre-trained Transformer*, Transformer generatiu preentrenat) fan servir la mateixa arquitectura, però amb milers de vegades més paràmetres i text, tokens de trossos de paraula i un entrenament addicional per a seguir instruccions.
 
 ### 4.9 Biaixos
 
@@ -358,13 +373,18 @@ Triar el corpus és una decisió amb conseqüències: **el model és el seu corp
 ### 4.10 Llicències
 
 - **El corpus** és de domini públic: l'autor va morir el 1928. Ho expliquem en [dades/README.md](../dades/README.md).
-- **El codi** segueix l'estructura de la classe d'Andrej Karpathy, amb llicència MIT. La citem al final.
-- **Si fas servir el teu propi corpus,** comprova que el pots usar: domini públic, una llicència oberta com Creative Commons, o textos teus. Que un text siga en Internet **no** vol dir que el pugues fer servir per a entrenar.
+- **El codi** segueix l'estructura de la classe d'Andrej Karpathy, amb llicència MIT (una llicència oberta creada en el MIT, l'Institut Tecnològic de Massachusetts): permet usar, copiar i modificar el codi si es manté l'avís d'autoria. La citem al final.
+- **Si fas servir el teu propi corpus,** comprova que el pots usar: domini públic, una llicència oberta com Creative Commons (per exemple, CC BY-SA: cal citar l'autor, BY, i compartir les obres derivades amb la mateixa llicència, SA de *share alike*), o textos teus. Que un text siga en Internet **no** vol dir que el pugues fer servir per a entrenar.
 - **Ús responsable.** El text generat pot semblar escrit per l'autor. No el presentes com si fora seu.
 
 ### 4.11 Consum
 
-Entrenar el nostre model ha costat **7,7 minuts** d'un portàtil. Una estimació aproximada: un portàtil així gasta unes desenes de watts mentre treballa a ple rendiment. Per tant, l'entrenament ha consumit **uns pocs watts-hora**, com tindre una bombeta LED encesa una estona.
+Entrenar el nostre model ha costat **7,7 minuts** d'un portàtil. Una estimació aproximada:
+
+- El **watt** (W) mesura la **potència**, l'energia que gasta un aparell per segon. Un portàtil així gasta unes desenes de watts mentre treballa a ple rendiment.
+- El **watt-hora** (Wh) mesura l'**energia** total: un aparell de 10 W encés durant una hora gasta 10 Wh.
+
+Per tant, l'entrenament ha consumit **uns pocs watts-hora**, com tindre una bombeta LED encesa una estona.
 
 Els models grans s'entrenen durant setmanes en milers de GPU, i el consum és d'un altre ordre de magnitud. A més, cada pregunta que se'ls fa també gasta energia. Per això cal pensar si cada ús de la IA val el que costa.
 

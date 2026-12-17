@@ -26,9 +26,11 @@ El model rep tokens i retorna, per a cada posició, una puntuació per a cada po
 | Vegades (de 278.719) | 81.189 | 30.818 | 28.516 | 25.864 | 20.902 |
 | Probabilitat | 0,29 | 0,11 | 0,10 | 0,09 | 0,08 |
 
-Un model de bigrames és una taula de $98 \times 98$: la fila de cada caràcter conté les probabilitats del caràcter següent. En comptes de comptar, deixarem que el model **aprenga** aquesta taula amb un descens de gradient. És el mateix mecanisme que farem servir per al GPT.
+Un model de bigrames és una taula de $98 \times 98$: la fila de cada caràcter conté les probabilitats del caràcter següent. En comptes de comptar, deixarem que el model **aprenga** aquesta taula a poc a poc, corregint-se a si mateix. Aquest mecanisme s'anomena descens de gradient i l'explicarem en la secció 2.6. És el mateix que farem servir per al GPT.
 
 ### 2.2 *Embeddings*: una taula que s'aprén
+
+Els **pesos** (*weights*) o **paràmetres** (*parameters*) d'un model són els números que l'entrenament va ajustant. Al principi són valors a l'atzar i, al final, contenen el que el model ha après.
 
 Una capa d'*embedding* (*embedding*, «incrustació») és una taula de pesos: rep un número de token i retorna la fila corresponent. En el bigrama, la taula té 98 files (una per token actual) i 98 columnes (una puntuació per a cada possible token següent).
 
@@ -48,7 +50,7 @@ torch.Size([98, 98])
 torch.Size([4, 8, 98]) tensor(4.5835, grad_fn=<NllLossBackward0>)
 ```
 
-La forma `(4, 8, 98)` vol dir que, per a cadascuna de les 4×8 posicions, tenim 98 puntuacions. La resta de la secció explica què és aquest 4,5835.
+La forma `(4, 8, 98)` és `(B, T, V)`: B = 4 fragments, T = 8 posicions per fragment i V = 98 puntuacions per posició, una per cada token del vocabulari. La resta de la secció explica què és aquest 4,5835. L'afegit `grad_fn=<NllLossBackward0>` només indica que PyTorch recorda d'on ve aquest número, per a poder calcular-ne després els gradients.
 
 ### 2.3 *Logits* i *softmax*
 
@@ -66,17 +68,42 @@ print(p, p.sum())
 tensor([0.6590, 0.2424, 0.0986]) tensor(1.0000)
 ```
 
-**Fórmula.** Per a cada token $i$, l'exponencial fa tots els valors positius, i en dividir pel total sumen 1:
+**L'exponencial.** El número $e$ és una constant matemàtica que val aproximadament 2,718, com $\pi$ val 3,1416. L'**exponencial** de $x$ és $e^x$, és a dir, $e$ elevat a $x$. Té dues propietats que ens interessen:
+
+- Sempre dona un número **positiu**, encara que $x$ siga negatiu: $e^{-2} \approx 0{,}135$.
+- Conserva l'ordre: si $x$ és més gran, $e^x$ també.
+
+**Pas a pas.** Amb els *logits* `[2,0; 1,0; 0,1]`:
+
+| | Token 1 | Token 2 | Token 3 | Total |
+|---|---|---|---|---|
+| *Logit* $z$ | 2,0 | 1,0 | 0,1 | |
+| Exponencial $e^z$ | 7,389 | 2,718 | 1,105 | 11,213 |
+| Probabilitat $e^z / \text{total}$ | 0,659 | 0,242 | 0,099 | 1 |
+
+**Fórmula.** Per a cada token $i$:
 
 $$
 p_i = \frac{e^{z_i}}{\sum_j e^{z_j}}
 $$
 
-El *logit* més gran rep la probabilitat més gran, però els altres no queden a zero.
+- $z_i$ és el *logit* del token $i$.
+- $\sum_j$ (la lletra grega sigma majúscula) vol dir «suma per a tots els tokens $j$».
+- Dividir pel total fa que les probabilitats sumen 1.
+
+El *logit* més gran rep la probabilitat més gran, però els altres no queden a zero. En el codi, `torch.softmax(logits, dim=0)` aplica la *softmax* al llarg de la dimensió 0, que és l'única que té aquest tensor.
 
 ### 2.4 La pèrdua: entropia creuada
 
 **Intuïció.** Si el model dona probabilitat alta al token correcte, la pèrdua ha de ser xicoteta. Si li dona probabilitat baixa, ha de ser gran.
+
+**El logaritme.** El logaritme natural, $\ln x$, és l'operació contrària de l'exponencial: respon a la pregunta «a quin número cal elevar $e$ per a obtindre $x$?». Per exemple, $\ln e = 1$ perquè $e^1 = e$, i $\ln 1 = 0$ perquè $e^0 = 1$. Per a probabilitats, que estan entre 0 i 1, el logaritme és negatiu. Per això li canviem el signe i fem servir $-\ln p$, que és positiu:
+
+| Probabilitat $p$ del token correcte | 1 | 0,5 | 0,1 | 0,01 |
+|---|---|---|---|---|
+| $-\ln p$ (pèrdua) | 0 | 0,693 | 2,303 | 4,605 |
+
+Si el model encerta del tot ($p = 1$), la pèrdua és 0. Com més xicoteta és la probabilitat del token correcte, més gran és la pèrdua.
 
 **Exemple.** Amb les probabilitats d'abans:
 
@@ -89,6 +116,10 @@ $$
 \text{pèrdua} = -\frac{1}{N}\sum_{n=1}^{N} \ln p_{\text{correcte},\,n}
 $$
 
+- $N$ és el nombre de prediccions. En un lot de forma `(B, T)` n'hi ha $N = B \times T$.
+- $p_{\text{correcte},\,n}$ és la probabilitat que el model ha donat al token correcte en la predicció número $n$.
+- $\frac{1}{N}\sum$ és la mitjana: sumem totes les pèrdues i dividim per $N$.
+
 **Quina pèrdua esperem al principi?** Al començament el model no sap res, i el més raonable és que done la mateixa probabilitat a tots els 98 tokens: $p = 1/98 \approx 0{,}0102$. Llavors:
 
 $$
@@ -100,7 +131,7 @@ El nostre model ha donat **4,5835**. Concorda, i per això inicialitzem els peso
 !!! tip "Comprovació de la unitat"
     La pèrdua inicial ha de ser aproximadament $\ln(\text{mida del vocabulari})$. Si dona molt més (per exemple, 6 o 7), el model comença «convençut» de coses falses i l'entrenament costarà més. Si dona molt menys, hi ha un error: possiblement el model està veient la resposta.
 
-En PyTorch la calcula `F.cross_entropy`. Espera una fila per predicció, i per això ajuntem `B` i `T`:
+En PyTorch la calcula `F.cross_entropy` (`F` és el nom curt del mòdul `torch.nn.functional`, que té funcions com aquesta). Espera una taula amb una fila per predicció. Per això, amb `.view`, convertim els *logits* de forma `(B, T, V)` en una taula `(B·T, V)`, i els objectius de forma `(B, T)` en una llista `(B·T,)`. `view` canvia la forma d'un tensor sense canviar-ne les dades:
 
 ```python
 def compute_loss(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
@@ -145,7 +176,13 @@ class BigramLanguageModel(nn.Module):
         return logits, loss
 ```
 
-`forward` retorna els *logits* i, si li passem els objectius, també la pèrdua. Quan generem text no hi ha objectius, i la pèrdua és `None`.
+Què vol dir cada part:
+
+- **`idx`** (de *index*, índex): els tokens d'entrada, de forma `(B, T)`.
+- **`targets`** (objectius): els tokens que el model hauria de predir. És la `y` de l'apunt 1.
+- **`super().__init__()`**: prepara la part comuna de tots els models de PyTorch. Ha d'anar sempre al principi.
+- **`self.apply(init_weights)`**: aplica la funció `init_weights` a totes les capes. Aquesta funció posa valors inicials molt xicotets als pesos. Ja hem vist per què en la secció 2.4: així la pèrdua inicial és $\ln V$.
+- **Què retorna:** `forward` retorna els *logits* i, si li passem els objectius, també la pèrdua. Quan generem text no hi ha objectius, i la pèrdua és `None` (el valor buit de Python).
 
 ### 2.6 De Keras a PyTorch (III): el bucle d'entrenament
 
@@ -156,6 +193,49 @@ En Keras, una crida a `fit()` ho fa tot. Aquest fragment és només per a compar
 model.compile(optimizer="adam", loss="sparse_categorical_crossentropy")
 model.fit(x, y, epochs=10, batch_size=32)
 ```
+
+Abans de veure el bucle de PyTorch, cal entendre com aprén el model.
+
+**Intuïció: baixar una muntanya amb boira.** Imagina que estàs en una muntanya amb tanta boira que no veus el camí. Per a baixar, toques el terra amb el peu, notes cap on fa pendent i fas una passa cap avall. Repeteixes fins a arribar a la vall. En el nostre cas:
+
+- La **muntanya** és la pèrdua: volem arribar al punt més baix.
+- La **posició** són els pesos del model.
+- El **pendent** és el **gradient** (*gradient*): per a cada pes, indica si la pèrdua puja o baixa quan l'augmentem, i com de ràpid.
+- La **passa** és canviar cada pes una mica en la direcció contrària al gradient, és a dir, costa avall. Això és el **descens de gradient** (*gradient descent*).
+- La **llargària de la passa** és la **taxa d'aprenentatge** (*learning rate*, abreviada `lr`).
+
+**Exemple numèric.** Un model amb un sol pes $w$, que val 1, i una pèrdua $(w - 3)^2$. La pèrdua és mínima, 0, quan $w = 3$.
+
+```python
+w = torch.tensor(1.0, requires_grad=True)   # requires_grad: PyTorch en calcularà el gradient
+loss = (w - 3) ** 2
+loss.backward()                             # calcula el gradient de la pèrdua respecte de w
+print(loss.item(), w.grad.item())
+lr = 0.1
+print(w.item() - lr * w.grad.item())        # una passa de descens de gradient
+```
+
+```text
+4.0 -4.0
+1.4
+```
+
+- La pèrdua val $(1 - 3)^2 = 4$.
+- El gradient és $-4$. El signe negatiu vol dir que, si augmentem $w$, la pèrdua baixa.
+- Fem una passa contrària al gradient: $w_\text{nou} = 1 - 0{,}1 \cdot (-4) = 1{,}4$. Ens hem acostat a 3.
+
+**Fórmula.** Per a cada pes:
+
+$$
+w_\text{nou} = w - \text{lr} \cdot \text{gradient}
+$$
+
+- Si `lr` és **massa xicoteta**, el model aprén molt a poc a poc.
+- Si és **massa gran**, fa passes tan llargues que es passa de la vall i no baixa.
+
+El model de bigrames té 9.604 pesos, i el GPT en tindrà més de 800.000, però la idea és la mateixa: `loss.backward()` calcula el gradient de tots els pesos alhora (*autograd*, càlcul automàtic de gradients) i l'optimitzador mou tots els pesos.
+
+`.item()` converteix un tensor que només té un número en un número normal de Python.
 
 En PyTorch escrius tu el bucle. Així veus exactament què passa en cada pas:
 
@@ -170,13 +250,14 @@ for step in range(max_iters):
     optimizer.step()                                       # 5. moure els pesos
 ```
 
-- **Gradient** (*gradient*): per a cada pes, indica en quina direcció i com de fort canvia la pèrdua si el modifiquem. `loss.backward()` els calcula tots automàticament (*autograd*).
-- **Optimitzador** (*optimizer*): fa servir els gradients per a moure els pesos en la direcció que redueix la pèrdua. AdamW és una variant d'Adam, el que ja coneixes de Keras.
+- **`lr=1e-3`** és la taxa d'aprenentatge. `1e-3` és notació científica: $1 \times 10^{-3} = 0{,}001$. De la mateixa manera, `1e-1` = 0,1 i `1e-2` = 0,01.
+- **Optimitzador** (*optimizer*): aplica el descens de gradient a tots els pesos. AdamW és una versió millorada que adapta la llargària de la passa de cada pes. És una variant d'Adam, el que ja coneixes de Keras.
+- **`max_iters`, `batch_size`, `block_size`**: nombre de passos d'entrenament, fragments per lot (B) i longitud de cada fragment (T).
 - **`zero_grad`**: PyTorch **acumula** els gradients. Si no els esborres, se sumen als del pas anterior.
 
 ### 2.7 Avaluar sense entrenar
 
-Una pèrdua d'un sol lot és sorollosa. Per a mesurar bé, fem la mitjana de molts lots, i ho fem tant amb les dades d'entrenament com amb les de validació. Ho fa `estimate_loss` de [train.py](../codi/train.py):
+Una pèrdua d'un sol lot és sorollosa: canvia molt d'un lot a un altre, perquè cada lot té fragments diferents triats a l'atzar. Per a mesurar bé, fem la mitjana de molts lots, i ho fem tant amb les dades d'entrenament com amb les de validació. Ho fa `estimate_loss` de [train.py](../codi/train.py):
 
 ```python
 @torch.no_grad()
@@ -195,12 +276,12 @@ def estimate_loss(model, splits, eval_iters, batch_size, block_size, device):
     return result
 ```
 
-- `@torch.no_grad()` indica que ací no calen gradients. Així va més ràpid i gasta menys memòria.
+- `@torch.no_grad()` és un **decorador**: una línia amb `@` damunt d'una funció que en modifica el comportament. Aquest indica que dins de la funció no calen gradients. Així va més ràpid i gasta menys memòria.
 - `model.eval()` posa el model en mode d'avaluació, i `model.train()` el torna al mode d'entrenament. Això afecta capes com el *dropout*, que veurem en l'apunt 3.
 
 ### 2.8 Entrenar el bigrama
 
-L'script [train.py](../codi/train.py) junta totes les peces: les dades, el model, el bucle, l'avaluació i el punt de control (*checkpoint*). El punt de control és un fitxer `.pt` amb els pesos.
+L'script [train.py](../codi/train.py) junta totes les peces: les dades, el model, el bucle, l'avaluació i el punt de control (*checkpoint*). El punt de control és un fitxer amb l'extensió `.pt` (de PyTorch) que guarda els pesos. També guarda les pèrdues en un fitxer CSV (*Comma-Separated Values*, valors separats per comes): un text amb una fila per mesura que es pot obrir amb un full de càlcul o amb pandas.
 
 ```bash
 python train.py --model bigram
@@ -229,7 +310,7 @@ Pèrdues guardades en losses-bigram.csv
 
 Com s'interpreta:
 
-- **Paràmetres:** 9.604, és a dir, $98 \times 98$, la taula sencera.
+- **Paràmetres:** 9.604, és a dir, $98 \times 98$, la taula sencera. Els números grans ixen amb comes (`9,604`) perquè Python fa servir el format anglés.
 - **Pèrdua:** baixa de 4,59 a 2,50 en 5 segons. Les pèrdues d'entrenament i validació són quasi iguals: un model tan senzill no pot memoritzar el text.
 - **Ritme:** encara baixava al final. Amb més passos, millora una mica més (prova `--max-iters 10000`).
 
@@ -244,7 +325,12 @@ Els valors exactes poden variar una mica en el teu equip.
 3. **Triem a l'atzar** un token segons aquestes probabilitats. Això és el **mostreig** (*sampling*).
 4. L'afegim al final i tornem a començar.
 
-Triar a l'atzar, i no sempre el més probable, fa que el text siga variat. `torch.multinomial` tria un índex amb les probabilitats indicades.
+Triar a l'atzar, i no sempre el més probable, fa que el text siga variat. `torch.multinomial` tria un índex amb les probabilitats indicades. Per exemple, amb probabilitats `[0,66; 0,24; 0,10]` trau el token 0 en el 66 % dels casos, el token 1 en el 24 % i el token 2 en el 10 %.
+
+En el codi:
+
+- `logits[:, -1, :]` es queda amb l'última posició de cada fragment. En la dimensió T, `-1` vol dir «l'últim», i `:` vol dir «tots».
+- `torch.cat` ajunta el token nou al final de la seqüència. `dim=1` indica que l'ajunta en la dimensió T. El resultat té una posició més: `(B, T+1)`.
 
 Aquesta és una versió simplificada de la funció `generate` de [model.py](../codi/model.py). La versió completa afig la temperatura i el *top-k*, que veurem en l'apunt 4.
 

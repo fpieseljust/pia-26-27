@@ -26,14 +26,16 @@ Què **no** serà: un assistent com ChatGPT. Imitarà l'estil del corpus, però 
 
 | # | Apunts | Pràctica (amb *notebook*) | Estat |
 |---|---|---|---|
-| 1 | [Del text als números](apunts/01-del-text-als-numeros.md): què és un model de llenguatge, de Keras a PyTorch (tensors), corpus, vocabulari, tokens i lots | p1. Entorn, corpus i tokens: instal·lar, explorar el corpus, codificar i descodificar, veure un lot, passar els tests en VS Code | Apunts fets; pràctica pendent |
-| 2 | [Predir el token següent](apunts/02-predir-el-token-seguent.md): *embeddings*, *logits*, *softmax*, entropia creuada, bucle d'entrenament (de `fit()` al bucle manual) i model de bigrames | p2. El model de bigrames: pèrdua inicial, sobreajust d'un lot, entrenament i primer text generat | Apunts fets; pràctica pendent |
-| 3 | [Atenció i bloc Transformer](apunts/03-atencio-i-transformer.md): consultes, claus i valors, màscara causal, multicap, MLP, residuals, normalització i GPT complet | p3. Entrenar el GPT: llançar l'entrenament al principi i, mentrestant, explorar un cap d'atenció i la màscara en el *notebook* | Apunts fets; pràctica pendent |
-| 4 | [Entrenar bé i generar](apunts/04-entrenar-i-generar.md): validació, sobreajust, punts de control, temperatura, *top-k*; límits, biaixos, llicències i consum | p4. Corbes i generació: dibuixar les corbes, generar mostres i comparar-les amb el bigrama; ampliació amb corpus propi | Apunts fets; pràctica pendent |
+| 1 | [Del text als números](apunts/01-del-text-als-numeros.md): què és un model de llenguatge, de Keras a PyTorch (tensors), corpus, vocabulari, tokens i lots | [p1. Entorn, corpus i tokens](practiques/p1-entorn-i-tokens.md): instal·lar, explorar el corpus, codificar i descodificar, veure un lot, passar els tests en VS Code | Fet |
+| 2 | [Predir el token següent](apunts/02-predir-el-token-seguent.md): *embeddings*, *logits*, *softmax*, entropia creuada, bucle d'entrenament (de `fit()` al bucle manual) i model de bigrames | [p2. El model de bigrames](practiques/p2-bigrames.md): pèrdua inicial, sobreajust d'un lot, entrenament i primer text generat | Fet |
+| 3 | [Atenció i bloc Transformer](apunts/03-atencio-i-transformer.md): consultes, claus i valors, màscara causal, multicap, MLP, residuals, normalització i GPT complet | [p3. Entrenar el GPT](practiques/p3-gpt.md): llançar l'entrenament al principi i, mentrestant, explorar un cap d'atenció i la màscara en el *notebook* | Fet |
+| 4 | [Entrenar bé i generar](apunts/04-entrenar-i-generar.md): validació, sobreajust, punts de control, temperatura, *top-k*; límits, biaixos, llicències i consum | [p4. Corbes i generació](practiques/p4-generar-text.md): dibuixar les corbes, generar mostres i comparar-les amb el bigrama; ampliació amb corpus propi | Fet |
 
 Fitxers previstos: `apunts/01-del-text-als-numeros.md`, `02-predir-el-token-seguent.md`, `03-atencio-i-transformer.md`, `04-entrenar-i-generar.md` i `practiques/p1-entorn-i-tokens.md`, `p2-bigrames.md`, `p3-gpt.md`, `p4-generar-text.md`.
 
-**Fet fins ara:** entorn del professor, corpus i script de descàrrega, configuració de la web i tot el codi `.py` amb els tests (16 tests en verd). Apunts 1–4 fets, amb eixides reals i el gràfic `img/corbes-entrenament.png`. Falten els *notebooks* i les pràctiques.
+**Fet fins ara:** entorn del professor, corpus i script de descàrrega, configuració de la web, tot el codi `.py` amb els tests (16 en verd), els apunts 1–4 i les pràctiques 1–4 amb els seus *notebooks*. Revisió de claredat (17/12/2026): cada concepte matemàtic (logaritme, exponencial, *softmax*, gradient, producte escalar, mitjana, variància…), cada sigla i cada lletra de forma s'explica la primera vegada, amb exemples numèrics calculats.
+
+**Organització de cada sessió:** uns 25 minuts d'explicació i uns 35 de pràctica (nivell bàsic). Els nivells mitjà i ampliació es fan fora de classe.
 
 ## Entorn
 
@@ -83,6 +85,7 @@ Van tots en `config.py`. La configuració de classe està pensada perquè l'entr
 |---|---|---|---|---|
 | Bigrama | 9.604 | 5 s | 2 ms | 4,587 → 2,497 |
 | GPT (classe) | 825.186 | 7,7 min | 154 ms | 4,654 → 1,510 |
+| GPT, context 128 (nivell mitjà de la p4) | 833.378 | 17,6 min | 351 ms | 4,587 → 1,417 |
 
 La pèrdua inicial del GPT (4,65) és lleugerament superior a $\ln 98 = 4{,}585$, perquè els pesos inicials no són exactament zero. Els temps inclouen les avaluacions periòdiques.
 
@@ -142,7 +145,7 @@ Ordre de creació: `config` > `tokenizer` > `data` > bigrama i `train` mínim > 
 
 ### Lliurament
 
-Un PDF per pràctica amb captures de pantalla, en Aules [OMPLIR: dates]. Cada captura:
+Un PDF per pràctica amb captures de pantalla, en Aules. Data límit de totes les pràctiques: **dijous 7 de gener de 2027**. Cada captura:
 
 1. **Es pot identificar.** S'hi ha de veure el nom d'usuari de l'equip, en el *prompt* del terminal o en la primera cel·la del *notebook* (`import getpass; print(getpass.getuser())`).
 2. **Porta 1–3 línies d'explicació** sota la captura: què mostra i per què el resultat és correcte o raonable.

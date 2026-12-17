@@ -51,7 +51,10 @@ Aquest apunt cobreix els dos primers passos: del text als tokens, i dels tokens 
 
 ### 1.3 De Keras a PyTorch (I): tensors
 
-En Keras quasi no toques els tensors: li passes arrays de NumPy a `fit()` i ell fa la resta. En PyTorch, en canvi, treballaràs directament amb **tensors** (*tensors*): arrays de números com els de NumPy, però que poden anar a la GPU i que recorden les operacions per a calcular gradients.
+En Keras quasi no toques els tensors: li passes arrays de NumPy a `fit()` i ell fa la resta. En PyTorch, en canvi, treballaràs directament amb **tensors** (*tensors*): arrays de números com els de NumPy, amb dues diferències:
+
+- **Poden anar a la GPU** (*Graphics Processing Unit*, unitat de processament gràfic). És el xip de la targeta gràfica: fa milers de càlculs xicotets alhora i per això entrena molt més ràpid que la CPU (*Central Processing Unit*, el processador principal de l'ordinador).
+- **Recorden les operacions que s'hi han fet.** Això permet a PyTorch calcular automàticament els gradients: per a cada número del model, en quina direcció cal canviar-lo perquè el model s'equivoque menys. Ho veurem amb detall en l'apunt 2.
 
 | Concepte | NumPy | PyTorch |
 |---|---|---|
@@ -62,6 +65,10 @@ En Keras quasi no toques els tensors: li passes arrays de NumPy a `fit()` i ell 
 | Producte de matrius | `a @ b` | `a @ b` |
 | Convertir | — | `a.numpy()` / `torch.from_numpy(x)` |
 | Dispositiu | — | `a.to("cuda")` / `a.device` |
+
+- La **forma** (*shape*) diu quants elements hi ha en cada dimensió. Una matriu de 2 files i 3 columnes té forma `(2, 3)`.
+- El **tipus** (*dtype*, *data type*) diu quina mena de números guarda: enters o decimals, i amb quants bits.
+- El **dispositiu** (*device*) diu on és el tensor: en la CPU o en la GPU.
 
 ```python
 import torch
@@ -86,11 +93,22 @@ tensor(3.5000)
 
 Fixa't en dos detalls:
 
-- Els enters són `int64` per defecte. És el tipus que farem servir per als tokens.
-- `mean()` només funciona amb decimals; per això primer convertim amb `.float()`.
+- Els enters són `int64` per defecte: números enters (*integer*) guardats amb 64 bits. Un bit és un 0 o un 1; amb 64 bits caben enters fins a uns 9 trilions. És el tipus que farem servir per als tokens. PyTorch també l'anomena `torch.long`.
+- `torch.zeros` crea decimals `float32`: números amb decimals (*floating point*, coma flotant) guardats amb 32 bits.
+- `mean()` calcula la mitjana i només funciona amb decimals; per això primer convertim amb `.float()`. La mitjana de 1, 2, 3, 4, 5 i 6 és $21 / 6 = 3{,}5$.
 
 !!! tip "Comenta les formes"
-    Quasi tots els errors en PyTorch són de formes que no encaixen. En el codi de la unitat, cada línia important porta un comentari amb la forma del tensor, per exemple `# (B, T)`. Fes-ho tu també.
+    Quasi tots els errors en PyTorch són de formes que no encaixen. En el codi de la unitat, cada línia important porta un comentari amb la forma del tensor. Per exemple, `# (B, T)` vol dir «tensor de dues dimensions, amb B files i T columnes». Les lletres són abreviatures que es repeteixen en tot el codi:
+
+    | Lletra | Significat | Valor en classe |
+    |---|---|---|
+    | `B` | nombre de fragments en un lot (*batch*) | 32 |
+    | `T` | longitud de cada fragment, en tokens (*time*, perquè els tokens van un darrere de l'altre com en el temps) | 64 |
+    | `C` | nombre de números del vector de cada token (*channels*, canals) | 128 |
+    | `V` | mida del vocabulari (*vocabulary*) | 98 |
+    | `H` | nombre de números de cada cap d'atenció (*head*) | 32 |
+
+    Les anirem explicant quan apareguen. Fes servir aquests comentaris també en el teu codi.
 
 ### 1.4 El corpus
 
@@ -185,7 +203,7 @@ El nostre vocabulari té **98 caràcters**: el salt de línia `\n`, l'espai, la 
 
 ### 1.6 Entrenament i validació
 
-Codifiquem el corpus sencer i el guardem en un tensor d'una dimensió:
+Codifiquem el corpus sencer i el guardem en un tensor d'una dimensió: una llista llarguíssima de números, un per caràcter. Fem servir el tipus `torch.long` (el mateix que `int64`), perquè els tokens són enters:
 
 ```python
 import torch
@@ -204,6 +222,8 @@ tensor([25, 51, 65, 62, 51, 64, 51, 72, 92, 65, 51,  1, 58, 47,  1, 55, 60, 59,
         51, 60])
 2266567 251841
 ```
+
+`torch.Size([2518408])` vol dir que el tensor té una sola dimensió amb 2.518.408 elements. Els 20 primers números són «Desperezóse la inmen»: 25 és la `D`, 51 la `e`, 1 l'espai…
 
 Separem un 10 % per a **validació** (*validation*): és text que el model no veurà mai durant l'entrenament. Si el model va bé amb aquest text, vol dir que ha après regularitats del llenguatge i no que ha memoritzat el text d'entrenament.
 
@@ -249,6 +269,12 @@ for t in range(block_size):
 
 - `B`: nombre de fragments en el lot (*batch*).
 - `T`: longitud de cada fragment (*time*).
+
+La funció `get_batch` de [data.py](../codi/data.py) fa tres coses:
+
+1. `torch.randint(n, (B,))` tria B posicions inicials a l'atzar entre 0 i `n − 1`. La forma `(B,)` vol dir «un tensor d'una dimensió amb B números».
+2. Per a cada posició talla un fragment de T tokens per a `x`, i el mateix desplaçat una posició per a `y`.
+3. `torch.stack` apila els B fragments, un damunt de l'altre, en un tensor de forma `(B, T)`. `.to(device)` el porta a la CPU o a la GPU.
 
 ```python
 def get_batch(data: torch.Tensor, batch_size: int, block_size: int, device="cpu"):
@@ -300,7 +326,11 @@ BLOCK_SIZE = 64           # context: caràcters anteriors que veu el model. Mill
 BATCH_SIZE = 32           # seqüències per pas. Millor: 64
 ```
 
-També hi ha la funció que tria el dispositiu: la GPU de NVIDIA (`cuda`) si n'hi ha, la d'Apple (`mps`) si n'hi ha, i si no, la CPU.
+També hi ha la funció que tria el dispositiu:
+
+- **`cuda`:** una GPU de NVIDIA. CUDA (*Compute Unified Device Architecture*) és el sistema de NVIDIA per a fer càlculs generals amb les seues targetes gràfiques.
+- **`mps`:** la GPU dels Mac d'Apple. MPS són les sigles de *Metal Performance Shaders*.
+- **`cpu`:** si no hi ha cap de les dues anteriors, el processador normal.
 
 ```python
 def get_device() -> str:
@@ -327,7 +357,7 @@ En un portàtil sense GPU ix `cpu`. Tot el codi de la unitat funciona en CPU.
 - **Codificar un caràcter que no és en el vocabulari.** Per exemple, `tokenizer.encode("50 €")` dona un `ValueError`, perquè `€` no apareix en el corpus.
 - **Confondre `x` i `y`.** `y` no és un text diferent: és `x` desplaçat una posició.
 - **Barrejar entrenament i validació.** Si el text de validació també s'usa per a entrenar, la pèrdua de validació deixa de servir per a detectar problemes.
-- **Oblidar el tipus.** Els tokens han de ser enters (`torch.long`). Si hi poses decimals, `nn.Embedding` donarà error.
+- **Oblidar el tipus.** Els tokens han de ser enters (`torch.long`). Si hi poses decimals, la capa d'*embedding* que veurem en l'apunt 2 donarà error.
 - **Confondre B i T.** `x.shape == (4, 8)` vol dir 4 fragments de 8 caràcters, no al revés.
 
 ## Resum

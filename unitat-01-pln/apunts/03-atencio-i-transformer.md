@@ -23,6 +23,8 @@ Per a predir què ve després de `La barrac`, el bigrama només veu la `c`. No s
 
 **Intuïció.** La manera més senzilla de reunir el passat és fer la mitjana dels vectors de les posicions anteriors, incloent-hi l'actual.
 
+Un **vector** és una llista de números, per exemple $(1, 10)$. Una **matriu** és una taula de números amb files i columnes. Ací cada fila de la matriu $x$ és el vector d'una posició del text.
+
 **Exemple numèric.** Tres posicions, cadascuna amb un vector de 2 números:
 
 $$
@@ -33,7 +35,17 @@ $$
 - La posició 2 fa la mitjana de les dues primeres: $(2, 15)$.
 - La posició 3 fa la mitjana de les tres: $(4, 10)$.
 
-**El truc de la matriu triangular.** Aquestes mitjanes són un producte de matrius amb una matriu de pesos **triangular inferior**:
+**El truc de la matriu triangular.** Aquestes mitjanes es poden calcular totes de colp amb un **producte de matrius** i una matriu de pesos **triangular inferior** (amb zeros damunt de la diagonal).
+
+El **producte de matrius** $W x$ (en Python, `W @ x`) funciona així: cada fila del resultat es calcula multiplicant els números d'una fila de $W$ pels de cada columna de $x$, un a un, i sumant. Per exemple, si la fila 2 dels pesos és $(0{,}5;\ 0{,}5;\ 0)$, el primer número de la fila 2 del resultat és:
+
+$$
+0{,}5 \cdot 1 + 0{,}5 \cdot 3 + 0 \cdot 8 = 2
+$$
+
+És a dir, la mitjana de les dues primeres posicions. Els pesos diuen **quant compta cada posició** en la mitjana.
+
+En el codi, `torch.tril` crea la matriu triangular inferior. `tril.sum(dim=1, keepdim=True)` suma cada fila (1, 2 i 3 uns) i, amb `keepdim=True`, el resultat conserva forma de columna `(3, 1)`; així podem dividir cada fila pel seu total:
 
 ```python
 import torch
@@ -68,9 +80,17 @@ Els zeros de damunt de la diagonal impedeixen mirar el futur. El problema és qu
 - La **clau** (*key*, $K$) és l'etiqueta de cada llibre: «sóc una consonant, i estic en la posició anterior».
 - El **valor** (*value*, $V$) és el contingut que t'emportes si el llibre t'interessa.
 
-Cada posició calcula els seus tres vectors $q$, $k$ i $v$ amb tres capes lineals (`nn.Linear`). L'**afinitat** entre dues posicions és el producte escalar $q \cdot k$: si apunten en la mateixa direcció, el resultat és gran.
+Cada posició calcula els seus tres vectors $q$, $k$ i $v$ amb tres capes lineals (`nn.Linear`). Una **capa lineal** és l'equivalent a una `Dense` de Keras sense activació: multiplica el vector d'entrada per una matriu de pesos que s'aprén i, opcionalment, hi suma un vector de **biaix** (*bias*). Ací posem `bias=False`: només la matriu.
 
-**Exemple numèric.** Imagina que les afinitats entre 3 posicions ja estan calculades. Primer posem $-\infty$ en el futur; després apliquem *softmax* per files:
+L'**afinitat** entre dues posicions és el **producte escalar** (*dot product*) $q \cdot k$: es multipliquen els números de les dues llistes un a un i se sumen. Per exemple, amb $q = (1, 2)$ i $k = (3, 1)$:
+
+$$
+q \cdot k = 1 \cdot 3 + 2 \cdot 1 = 5
+$$
+
+Si els dos vectors apunten en la mateixa direcció (números grans amb el mateix signe en els mateixos llocs), el resultat és gran; si no tenen res a veure, és prop de 0 o negatiu.
+
+**Exemple numèric.** Imagina que les afinitats entre 3 posicions ja estan calculades. Primer posem $-\infty$ (menys infinit, un número més xicotet que qualsevol altre) en el futur; després apliquem *softmax* per files (apunt 2, secció 2.3). `masked_fill(condició, valor)` posa `valor` en totes les caselles on la condició és certa; ací, on la matriu triangular `tril` té un 0, és a dir, en el futur:
 
 ```python
 scores = torch.tensor([[0.9, 0.2, 0.4],
@@ -90,7 +110,7 @@ tensor([[1.0000, 0.0000, 0.0000],
         [0.1543, 0.1543, 0.6914]])
 ```
 
-Com que $e^{-\infty} = 0$, el futur rep pes 0. La resta de pesos sumen 1, però ara **no són iguals**: la posició 3 fa més cas d'ella mateixa (0,69), perquè hi té més afinitat. Aquests pesos depenen del text i el model aprén a calcular-los.
+La *softmax* calcula $e$ elevat a cada número (apunt 2). Com que $e^{-\infty} = 0$ (elevar $e$ a un número molt negatiu dona un resultat quasi 0), el futur rep pes 0. La resta de pesos sumen 1, però ara **no són iguals**: la posició 3 fa més cas d'ella mateixa (0,69), perquè hi té més afinitat. Aquests pesos depenen del text i el model aprén a calcular-los.
 
 **Fórmula.** L'atenció (*attention*) d'un cap és:
 
@@ -98,10 +118,13 @@ $$
 \text{Atenció}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}} + M\right) V
 $$
 
-- $QK^\top$: les afinitats entre totes les parelles de posicions, en una matriu $T \times T$.
-- $\sqrt{d_k}$: l'arrel de la dimensió dels vectors. Evita que les afinitats siguen massa grans. Si ho foren, la *softmax* donaria quasi tot el pes a una sola posició i el model aprendria malament.
+- $Q$, $K$ i $V$: matrius amb una fila per posició (les $q$, les $k$ i les $v$ de totes les posicions juntes).
+- $K^\top$: la **transposada** de $K$, és a dir, $K$ amb les files convertides en columnes. Per exemple, la transposada de $\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}$ és $\begin{pmatrix} 1 & 3 \\ 2 & 4 \end{pmatrix}$. La fem servir perquè $QK^\top$ calcule el producte escalar de cada $q$ amb cada $k$.
+- $QK^\top$: les afinitats entre totes les parelles de posicions, en una matriu $T \times T$ ($T$ = nombre de posicions).
+- $d_k$: la dimensió (quantitat de números) dels vectors $q$ i $k$. En el nostre model, 32.
+- $\sqrt{d_k}$: l'**arrel quadrada** de $d_k$, el número que multiplicat per ell mateix dona $d_k$ ($\sqrt{32} \approx 5{,}66$). Dividir per ella evita que les afinitats siguen massa grans. Si ho foren, la *softmax* donaria quasi tot el pes a una sola posició i el model aprendria malament.
 - $M$: la **màscara causal** (*causal mask*). Val 0 en el passat i $-\infty$ en el futur.
-- Multiplicar per $V$: cada posició rep la mitjana **ponderada** dels valors.
+- Multiplicar per $V$: cada posició rep la mitjana **ponderada** dels valors. Una mitjana ponderada és una mitjana en què cada element compta segons el seu pes: amb pesos $0{,}25$ i $0{,}75$ i valors 4 i 8, dona $0{,}25 \cdot 4 + 0{,}75 \cdot 8 = 7$.
 
 ### 3.4 Un cap d'atenció en codi
 
@@ -135,7 +158,22 @@ class Head(nn.Module):
         return weights @ v                                                  # (B, T, H)
 ```
 
-Les lletres dels comentaris són: `B` lots, `T` posicions, `C` la dimensió del vector de cada posició i `H` la dimensió del cap.
+Les lletres dels comentaris de forma són:
+
+| Lletra | Significat | Valor en classe |
+|---|---|---|
+| `B` | nombre de fragments del lot (*batch*) | 32 |
+| `T` | nombre de posicions de cada fragment (*time*, temps) | fins a 64 |
+| `C` | quantitat de números del vector de cada posició (*channels*, canals) | 128 |
+| `H` | quantitat de números del vector de cada cap (*head size*) | 32 |
+
+Alguns detalls del codi:
+
+- `k.transpose(-2, -1)` és la transposada $K^\top$: intercanvia les dues últimes dimensions, de `(B, T, H)` a `(B, H, T)`. Els índexs negatius compten des del final: `-1` és l'última dimensió i `-2`, la penúltima.
+- `k.shape[-1] ** -0.5` és $H^{-0{,}5} = 1/\sqrt{H}$. L'operador `**` és la potència en Python, i elevar a $-0{,}5$ és el mateix que dividir per l'arrel quadrada: $32^{-0{,}5} \approx 0{,}177$.
+- `self.tril[:T, :T]` agafa només la part de la màscara que necessitem quan la seqüència és més curta que `block_size`.
+- `register_buffer` guarda un tensor dins del model (es desa amb ell i es mou a la GPU amb ell), però no és un paràmetre: l'optimitzador no el canvia.
+- `.detach()` fa una còpia que no participa en el càlcul dels gradients. La guardem només per a dibuixar-la.
 
 ```python
 from model import Head
@@ -163,7 +201,7 @@ Cada posició ix amb un vector de 32 números (el que ha recollit del passat). L
 
 Un sol cap només pot buscar una cosa alhora. Amb diversos caps en paral·lel, l'**atenció multicap** (*multi-head attention*), cadascun pot especialitzar-se: un mira el caràcter anterior, un altre on comença la paraula…
 
-Amb `N_EMBD = 128` i `N_HEAD = 4`, cada cap treballa amb $128 / 4 = 32$ dimensions. Després ajuntem els 4 resultats (32 × 4 = 128) i els passem per una capa lineal final (`proj`):
+Amb `N_EMBD = 128` i `N_HEAD = 4`, cada cap treballa amb $128 / 4 = 32$ dimensions. Després ajuntem els 4 resultats (32 × 4 = 128) i els passem per una capa lineal final (`proj`, de *projection*, projecció). `torch.cat(..., dim=-1)` (de *concatenate*, encadenar) posa els tensors un al costat de l'altre en l'última dimensió: 4 tensors `(B, T, 32)` donen un tensor `(B, T, 128)`.
 
 ```python
 class MultiHeadAttention(nn.Module):
@@ -187,7 +225,9 @@ class MultiHeadAttention(nn.Module):
 
 ### 3.6 La MLP: pensar en cada posició
 
-Després de recollir informació, cada posició la processa **per separat** amb una xarxa densa de dues capes. És la MLP (*multilayer perceptron*), que en Keras serien dues `Dense`. La capa del mig és 4 vegades més ampla:
+Després de recollir informació, cada posició la processa **per separat** amb una xarxa densa de dues capes. És la MLP (*multilayer perceptron*, perceptró multicapa), que en Keras serien dues `Dense`. La capa del mig és 4 vegades més ampla (`4C` = 4 × 128 = 512 números).
+
+Entre les dues capes hi ha l'activació **ReLU** (*Rectified Linear Unit*, unitat lineal rectificada): $\text{ReLU}(x) = \max(0, x)$. Deixa igual els números positius i canvia els negatius per 0. Per exemple, $[-2, 0, 3] \rightarrow [0, 0, 3]$. Sense una activació així, dues capes lineals seguides equivaldrien a una sola.
 
 ```python
 class FeedForward(nn.Module):
@@ -215,15 +255,27 @@ Amb diversos blocs un damunt de l'altre, el model és profund i costa d'entrenar
 **Connexió residual** (*residual connection*). En comptes de substituir `x`, cada part **hi suma** el seu resultat: `x = x + atenció(x)`.
 
 - **Intuïció:** cada bloc fa una correcció xicoteta sobre el que ja hi havia, en compte de començar de zero.
-- **Efecte:** els gradients poden arribar directament als primers blocs a través de les sumes.
+- **Efecte:** els gradients (apunt 2, secció 2.6: en quina direcció i quant cal moure cada pes) poden arribar directament als primers blocs a través de les sumes. Sense aquestes sumes, en travessar molts blocs es farien molt xicotets i els primers blocs quasi no aprendrien.
 
-**Normalització de capa** (*layer normalization*). Abans de cada part, normalitza el vector de cada posició perquè tinga mitjana 0 i desviació 1. Després l'escala i el desplaça amb dos paràmetres que s'aprenen, $\gamma$ i $\beta$:
+**Normalització de capa** (*layer normalization*, LayerNorm). Abans de cada part, normalitza el vector de cada posició perquè tinga mitjana 0 i desviació típica 1. Després l'escala i el desplaça amb dos paràmetres que s'aprenen, $\gamma$ i $\beta$:
 
 $$
 \text{LN}(x) = \gamma \cdot \frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta
 $$
 
-$\mu$ i $\sigma^2$ són la mitjana i la variància dels números del vector, i $\varepsilon$ és un número molt xicotet que evita dividir per 0. Així els números no creixen ni s'encongeixen d'un bloc a l'altre.
+- $\mu$ (lletra grega *mu*): la **mitjana** dels números del vector.
+- $\sigma^2$ (*sigma* al quadrat): la **variància**, la mitjana de les distàncies a la mitjana elevades al quadrat. Mesura com d'escampats estan els números. La seua arrel, $\sigma$, és la **desviació típica**.
+- $\varepsilon$ (*èpsilon*): un número molt xicotet (0,00001) que evita dividir per 0.
+- $\gamma$ (*gamma*) i $\beta$ (*beta*): un factor d'escala i un desplaçament que el model aprén. Comencen valent 1 i 0.
+
+**Exemple numèric.** Amb el vector $x = (2, 4, 6)$:
+
+1. Mitjana: $\mu = (2 + 4 + 6) / 3 = 4$.
+2. Variància: $\sigma^2 = \big((2-4)^2 + (4-4)^2 + (6-4)^2\big) / 3 = (4 + 0 + 4) / 3 = 2{,}6667$.
+3. Arrel: $\sqrt{2{,}6667} \approx 1{,}633$.
+4. Resultat: $\big((2-4),\ (4-4),\ (6-4)\big) / 1{,}633 = (-1{,}2247;\ 0;\ 1{,}2247)$.
+
+És el que dona `nn.LayerNorm(3)` aplicada a `[[2.0, 4.0, 6.0]]` abans d'entrenar ($\gamma = 1$, $\beta = 0$). Així els números no creixen ni s'encongeixen d'un bloc a l'altre.
 
 Les dues idees juntes formen el **bloc Transformer** (*Transformer block*):
 
@@ -256,7 +308,9 @@ pos = self.position_embedding(torch.arange(T, device=idx.device))   # (T, C)
 x = tok + pos                                                       # (B, T, C)
 ```
 
-La suma de `(B, T, C)` i `(T, C)` funciona per difusió (*broadcasting*), igual que en NumPy: el mateix vector de posició se suma en tots els lots.
+`torch.arange(T)` crea el tensor `[0, 1, 2, …, T-1]`: els números de posició. La taula `position_embedding` torna un vector per a cadascun.
+
+La suma de `(B, T, C)` i `(T, C)` funciona per **difusió** (*broadcasting*), igual que en NumPy: quan a un tensor li falta una dimensió, PyTorch el repeteix per a omplir-la. Ací el mateix vector de posició se suma en els `B` fragments del lot.
 
 ### 3.9 El GPT complet
 
@@ -308,13 +362,15 @@ class GPTLanguageModel(nn.Module):
         return logits, loss
 ```
 
+En el diagrama i el codi, `V` és la mida del vocabulari (98 caràcters) i `ln_final` i `lm_head` són la LayerNorm final i la capa lineal de sortida (*language model head*, capçal del model de llenguatge). `nn.Sequential(*[...])`: l'asterisc desempaqueta la llista, de manera que cada bloc es passa com un argument separat.
+
 Aquest model s'anomena «Transformer només amb descodificador» (*decoder-only Transformer*). El Transformer original tenia dues meitats, un codificador i un descodificador, però per a generar text n'hi ha prou amb la segona.
 
-**Inicialització.** `self.apply(init_weights)` posa tots els pesos amb valors xicotets (desviació 0,02). Així el model comença sense preferències. La pèrdua inicial del nostre GPT és 4,65, prou a prop de $\ln 98 = 4{,}585$.
+**Inicialització.** `self.apply(init_weights)` posa tots els pesos amb valors aleatoris xicotets (desviació típica 0,02, és a dir, la majoria entre −0,04 i 0,04). Així el model comença sense preferències. La pèrdua inicial del nostre GPT és 4,65, prou a prop de $\ln 98 = 4{,}585$.
 
 ### 3.10 Comptar paràmetres
 
-Amb la configuració de classe ($V = 98$, $C = 128$, 4 caps, 4 blocs, context 64):
+Amb la configuració de classe ($V = 98$ caràcters del vocabulari, $C = 128$ números per vector, 4 caps, 4 blocs, context de 64 caràcters):
 
 ```python
 from model import GPTLanguageModel, count_parameters
@@ -355,11 +411,11 @@ lm_head 12642
 | Capa de sortida | $128 \times 98 + 98$ | 12.642 |
 | **Total** | | **825.186** |
 
-Quasi tot el model està en els blocs, i dins de cada bloc, dos terços són de la MLP. El GPT té uns 86 vegades més paràmetres que el bigrama (9.604).
+Cada capa lineal té una matriu (entrades × eixides) més un biaix (un número per eixida); les de $Q$, $K$ i $V$ no tenen biaix. Cada LayerNorm té $\gamma$ i $\beta$, 128 números cadascun. Quasi tot el model està en els blocs, i dins de cada bloc, dos terços són de la MLP. El GPT té uns 86 vegades més paràmetres que el bigrama (9.604).
 
 ### 3.11 Mirar dins d'un model entrenat
 
-Quan ja tens un model entrenat (`gpt.pt`, apunt 4), pots mirar a quines posicions fa cas un cap. Ací tens el primer cap del primer bloc llegint `La barraca`:
+Quan ja tens un model entrenat (`gpt.pt`, apunt 4), pots mirar a quines posicions fa cas un cap. Ací tens el primer cap del primer bloc llegint `La barraca`. En el codi, `torch.set_printoptions(precision=2, sci_mode=False)` mostra els números amb 2 decimals i sense notació científica, i `torch.topk(p, 5)` torna els 5 valors més grans de `p` (`.values`) i les seues posicions (`.indices`):
 
 ```python
 from generate import load_model
@@ -398,7 +454,11 @@ Com es llig:
 - **Què ha après aquest cap:** mira sobretot els **dos caràcters anteriors** i quasi gens el caràcter actual (0,07 en la diagonal). Ha après una espècie de «bigrama ampliat».
 - **La predicció** després de `La barraca`: espai (71 %), coma (19 %) o punt (5 %). El model «sap» que la paraula ha acabat.
 
-**Quant de lluny mira cada cap?** Podem calcular, per a cada cap, la distància mitjana (en caràcters) a què fa cas, amb un fragment de 64 caràcters del corpus:
+**Quant de lluny mira cada cap?** Podem calcular, per a cada cap, la distància mitjana (en caràcters) a què fa cas, amb un fragment de 64 caràcters del corpus.
+
+- `distance[i, j] = i - j`: quantes posicions enrere està la posició `j` vista des de la `i`. `[:, None]` i `[None, :]` afegeixen una dimensió perquè la resta funcione per difusió i done una taula $64 \times 64$.
+- Multiplicar els pesos per la distància i sumar cada fila (`.sum(-1)`) dona la distància mitjana ponderada de cada posició.
+- `[16:]` descarta les 16 primeres posicions, que encara no tenen gaire passat on mirar, i `.mean()` en fa la mitjana.
 
 ```python
 from data import load_text

@@ -43,6 +43,8 @@ Noms de fitxer i carpeta en minúscules, amb guions, sense accents ni espais.
 - Valencià, formal però fàcil d'entendre.
 - Dona primer la intuïció, després un exemple numèric menut, després la fórmula i al final el codi.
 - Defineix cada terme la primera vegada. Posa el terme anglés entre parèntesis: "atenció (*attention*)".
+- No dones res per sabut. Explica cada concepte matemàtic o tècnic la primera vegada que apareix, amb un exemple numèric xicotet: logaritme, exponencial, gradient, *softmax*, producte escalar, mitjana, variància…
+- Aclareix cada sigla, abreviatura o lletra la primera vegada que apareix: GPU, CUDA, CSV, MLP, ReLU… També les lletres dels comentaris de forma, per exemple `# (B, T)`: B = nombre de fragments del lot, T = longitud de cada fragment.
 - Noms de variables i funcions en anglés. Comentaris del codi en valencià.
 
 ## Markdown

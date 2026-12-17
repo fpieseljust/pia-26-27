@@ -23,13 +23,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install zensical
-      # Un zip per unitat amb el codi i les dades, per a baixar-ho tot d'una vegada
+      # Un zip per unitat amb el codi i les dades, per a baixar-ho tot d'una vegada.
+      # Dins del zip, tot queda en una carpeta amb el nom de la unitat.
       - name: Paquets de codi
         run: |
           for unit in unitat-*/; do
             unit=${unit%/}
-            (cd "$unit" && zip -r "$unit-codi.zip" codi dades \
-              -x '*__pycache__*' '*.ipynb_checkpoints*' 'dades/gutenberg/*' '*.pt')
+            zip -r "$unit/$unit-codi.zip" "$unit/codi" "$unit/dades" \
+              -x '*__pycache__*' '*.ipynb_checkpoints*' "$unit/dades/gutenberg/*" '*.pt' '*.csv'
           done
       - run: zensical build --clean
       - uses: actions/upload-pages-artifact@v5
